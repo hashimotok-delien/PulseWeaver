@@ -86,6 +86,7 @@ public partial class App : System.Windows.Application
     private void StartActivationListener()
     {
         _activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
+        var activationEvent = _activateEvent;
 
         _activateThread = new Thread(() =>
         {
@@ -93,14 +94,23 @@ public partial class App : System.Windows.Application
             {
                 try
                 {
-                    _activateEvent.WaitOne();
+                    activationEvent.WaitOne();
+                    Dispatcher.BeginInvoke(new Action(ActivateMainWindow));
                 }
                 catch (ObjectDisposedException)
                 {
+                    // 終了時にイベントを破棄した
                     return;
                 }
-
-                Dispatcher.BeginInvoke(new Action(ActivateMainWindow));
+                catch (InvalidOperationException)
+                {
+                    // 終了時に Dispatcher が停止した
+                    return;
+                }
+                catch (TaskCanceledException)
+                {
+                    return;
+                }
             }
         })
         {

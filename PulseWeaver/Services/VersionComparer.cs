@@ -83,7 +83,19 @@ internal static class VersionComparer
 
             var leftIsNumber = int.TryParse(leftParts[i], out var leftNumber);
             var rightIsNumber = int.TryParse(rightParts[i], out var rightNumber);
-            var difference = leftIsNumber && rightIsNumber
+
+            // SemVer: 数値の識別子は英数字の識別子より常に小さい
+            if (leftIsNumber && !rightIsNumber)
+            {
+                return -1;
+            }
+
+            if (!leftIsNumber && rightIsNumber)
+            {
+                return 1;
+            }
+
+            var difference = leftIsNumber
                 ? leftNumber.CompareTo(rightNumber)
                 : string.CompareOrdinal(leftParts[i], rightParts[i]);
 

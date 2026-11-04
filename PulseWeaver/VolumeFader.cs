@@ -25,6 +25,8 @@ public sealed class VolumeFader : FrameworkElement
     private double _dragStartPosition;
     private Popup? _editor;
     private bool _isClosingEditor;
+    private bool _editorCanceled;
+    private bool _editorCommitted;
 
     public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(
         nameof(Value),
@@ -288,6 +290,8 @@ public sealed class VolumeFader : FrameworkElement
     private void ShowEditor()
     {
         CloseEditor();
+        _editorCanceled = false;
+        _editorCommitted = false;
 
         var box = new TextBox
         {
@@ -331,16 +335,26 @@ public sealed class VolumeFader : FrameworkElement
             }
             else if (args.Key == Key.Escape)
             {
+                _editorCanceled = true;
                 CloseEditor();
                 args.Handled = true;
             }
         };
 
-        box.LostKeyboardFocus += (_, _) => CommitEditor(box.Text);
+        box.LostKeyboardFocus += (_, _) =>
+        {
+            if (!_editorCanceled)
+            {
+                CommitEditor(box.Text);
+            }
+        };
         _editor.Closed += (_, _) =>
         {
             _editor = null;
-            CommitEditor(box.Text);
+            if (!_editorCanceled)
+            {
+                CommitEditor(box.Text);
+            }
         };
         _editor.IsOpen = true;
         Dispatcher.BeginInvoke(
@@ -354,12 +368,13 @@ public sealed class VolumeFader : FrameworkElement
 
     private void CommitEditor(string text)
     {
-        if (_isClosingEditor)
+        if (_isClosingEditor || _editorCanceled || _editorCommitted)
         {
             return;
         }
 
-        if (MixerGain.TryParseDb(text, out var db))
+        _editorCommitted = true;
+        if (MixerGain.TryParseDb(text, out var db, Minimum, Maximum))
         {
             Value = db;
         }

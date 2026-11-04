@@ -116,11 +116,13 @@ internal sealed class ProcessLoopbackCapture : IInputCapture
 
         _started = true;
         _startError = null;
+        _stopRequested = false;
         _startCompleted.Reset();
         _startRequested.Set();
 
         if (!_startCompleted.Wait(TimeSpan.FromSeconds(10)))
         {
+            _started = false;
             throw new AudioStartupException(
                 "アプリ単位の取り込みを開始できませんでした（応答がありません）。",
                 new TimeoutException("Process loopback start timed out."));
@@ -205,7 +207,6 @@ internal sealed class ProcessLoopbackCapture : IInputCapture
         }
 
         _idle.Reset();
-        _stopRequested = false;
         _lastAliveCheck = Environment.TickCount64;
 
         try
@@ -216,6 +217,22 @@ internal sealed class ProcessLoopbackCapture : IInputCapture
         catch (Exception exception)
         {
             _startError = exception;
+            _startCompleted.Set();
+            return;
+        }
+
+        // 開始処理中に停止・破棄が要求されていたら、そのまま録音を続けない
+        if (_disposed || _stopRequested)
+        {
+            try
+            {
+                _audioClient?.Stop();
+            }
+            catch (Exception exception)
+            {
+                AppLog.Error("アプリ単位の取り込みを停止できませんでした。", exception);
+            }
+
             _startCompleted.Set();
             return;
         }

@@ -327,7 +327,17 @@ internal sealed class MixerChannelRow : INotifyPropertyChanged
             }
 
             _config.MonitorOutputId = string.IsNullOrEmpty(id) ? null : id;
+
+            // モニター先はミキサーに送るだけでなく、その出力への振り分けも必要
+            // （振り分けが無いと音量 0 として扱われて聞こえない）。
+            if (!string.IsNullOrEmpty(id) && !GetRoute(id))
+            {
+                SetRouteSilently(id, true);
+                RouteChanged?.Invoke(this, id);
+            }
+
             OnPropertyChanged();
+            OnPropertyChanged(nameof(MonitorOutputId));
             OnPropertyChanged(nameof(IsMonitoring));
             OnPropertyChanged(nameof(MonitorEnabled));
         }
@@ -513,8 +523,18 @@ internal sealed class MixerChannelRow : INotifyPropertyChanged
 
     public void SetProcess(AudioProcessCandidate candidate)
     {
+        // 名前がアプリ名に追従している場合だけ、表示名も新しいアプリ名へ更新する
+        var followsProcessName = string.IsNullOrWhiteSpace(_config.Name)
+            || string.Equals(_config.Name, _config.ProcessName, StringComparison.Ordinal);
+
         _config.ProcessId = candidate.ProcessId;
         _config.ProcessName = candidate.ProcessName;
+        if (followsProcessName && !string.IsNullOrWhiteSpace(candidate.ProcessName))
+        {
+            _config.Name = candidate.ProcessName;
+        }
+
+        OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(ProcessLabel));
     }
 

@@ -185,7 +185,8 @@ internal sealed class InputDspSampleProvider : ISampleProvider
                     ? -(levelDb - compThresholdDb) * (1d - (1d / compRatio))
                     : 0d;
                 var target = (float)Math.Pow(10d, (gainDb + compMakeupDb) / 20d);
-                _compGain += (target - _compGain) * (target > _compGain ? compAttack : compRelease);
+                // ゲインを下げるとき（音が大きくなったとき）がアタック、戻すときがリリース
+                _compGain += (target - _compGain) * (target < _compGain ? compAttack : compRelease);
                 left *= _compGain;
                 right *= _compGain;
             }
@@ -232,9 +233,9 @@ internal sealed class OutputDspSampleProvider : ISampleProvider
 
     private readonly ISampleProvider _source;
     private readonly OutputDspParameters _parameters;
-    private readonly Biquad _low;
-    private readonly Biquad _mid;
-    private readonly Biquad _high;
+    private Biquad[] _low = Array.Empty<Biquad>();
+    private Biquad[] _mid = Array.Empty<Biquad>();
+    private Biquad[] _high = Array.Empty<Biquad>();
     private bool _applied;
     private double _appliedLow;
     private double _appliedMid;
@@ -244,9 +245,6 @@ internal sealed class OutputDspSampleProvider : ISampleProvider
     {
         _source = source;
         _parameters = parameters;
-        _low = new Biquad();
-        _mid = new Biquad();
-        _high = new Biquad();
     }
 
     public WaveFormat WaveFormat => _source.WaveFormat;
@@ -262,16 +260,27 @@ internal sealed class OutputDspSampleProvider : ISampleProvider
         var eqMid = _parameters.EqMid;
         var eqHigh = _parameters.EqHigh;
 
-        if (eqEnabled && (!_applied || eqLow != _appliedLow || eqMid != _appliedMid || eqHigh != _appliedHigh))
+        if (eqEnabled)
         {
-            var sampleRate = WaveFormat.SampleRate;
-            _low.SetLowShelf(sampleRate, LowFrequency, eqLow);
-            _mid.SetPeak(sampleRate, MidFrequency, eqMid, 0.9d);
-            _high.SetHighShelf(sampleRate, HighFrequency, eqHigh);
-            _applied = true;
-            _appliedLow = eqLow;
-            _appliedMid = eqMid;
-            _appliedHigh = eqHigh;
+            EnsureFilters(channels);
+            if (!_applied || eqLow != _appliedLow || eqMid != _appliedMid || eqHigh != _appliedHigh)
+            {
+                var sampleRate = WaveFormat.SampleRate;
+                for (var channel = 0; channel < channels; channel++)
+                {
+                    _low[channel].SetLowShelf(sampleRate, LowFrequency, eqLow);
+                    _mid[channel].SetPeak(sampleRate, MidFrequency, eqMid, 0.9d);
+                    _high[channel].SetHighShelf(sampleRate, HighFrequency, eqHigh);
+                    _low[channel].Reset();
+                    _mid[channel].Reset();
+                    _high[channel].Reset();
+                }
+
+                _applied = true;
+                _appliedLow = eqLow;
+                _appliedMid = eqMid;
+                _appliedHigh = eqHigh;
+            }
         }
 
         if (!mono && !eqEnabled)
@@ -285,11 +294,12 @@ internal sealed class OutputDspSampleProvider : ISampleProvider
             {
                 for (var channel = 0; channel < channels; channel++)
                 {
-                    var value = buffer[offset + i + channel];
-                    value = _low.Process(value);
-                    value = _mid.Process(value);
-                    value = _high.Process(value);
-                    buffer[offset + i + channel] = value;
+                    var index = offset + i + channel;
+                    var value = buffer[index];
+                    value = _low[channel].Process(value);
+                    value = _mid[channel].Process(value);
+                    value = _high[channel].Process(value);
+                    buffer[index] = value;
                 }
             }
 
@@ -310,6 +320,31 @@ internal sealed class OutputDspSampleProvider : ISampleProvider
         }
 
         return read;
+    }
+
+    /// <summary>チャンネルごとに独立したフィルター状態を持たせる（左右の音が混ざらないようにする）。</summary>
+    private void EnsureFilters(int channels)
+    {
+        if (_low.Length == channels)
+        {
+            return;
+        }
+
+        _low = CreateFilters(channels);
+        _mid = CreateFilters(channels);
+        _high = CreateFilters(channels);
+        _applied = false;
+    }
+
+    private static Biquad[] CreateFilters(int channels)
+    {
+        var filters = new Biquad[channels];
+        for (var i = 0; i < filters.Length; i++)
+        {
+            filters[i] = new Biquad();
+        }
+
+        return filters;
     }
 }
 
@@ -383,6 +418,12 @@ internal sealed class Biquad
         _z1 = (_b1 * input) - (_a1 * output) + _z2;
         _z2 = (_b2 * input) - (_a2 * output);
         return (float)output;
+    }
+
+    public void Reset()
+    {
+        _z1 = 0d;
+        _z2 = 0d;
     }
 
     private void Set(double b0, double b1, double b2, double a1, double a2)

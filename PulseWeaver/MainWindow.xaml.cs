@@ -330,11 +330,14 @@ public partial class MainWindow : Window
 
             var inputId = row.SelectedDevice?.Id;
             var target = _outputRows.FirstOrDefault(output =>
-                             string.IsNullOrEmpty(inputId) ||
-                             !string.Equals(output.SelectedDevice?.Id, inputId, StringComparison.Ordinal))
-                         ?? _outputRows[0];
+                string.IsNullOrEmpty(inputId) ||
+                !string.Equals(output.SelectedDevice?.Id, inputId, StringComparison.Ordinal));
 
-            row.SetRouteSilently(target.Config.Id, true);
+            // 同じデバイスへしか送れない場合は、ハウリング防止のため自動割り当てしない
+            if (target is not null)
+            {
+                row.SetRouteSilently(target.Config.Id, true);
+            }
         }
     }
 
@@ -983,8 +986,9 @@ public partial class MainWindow : Window
     {
         foreach (var row in _outputRows)
         {
-            // 実際に出力に使うデバイス（未接続時は既定デバイスに置き換わっている）を確認する
-            var deviceId = row.SelectedDevice?.Id;
+            // 保存されている出力先を確認する。未接続で選択肢から消えている場合も
+            // 「（なし）」へ読み替えず、接続できていない出力として扱う。
+            var deviceId = row.Config.DeviceId;
             row.IsDeviceUnavailable = !string.IsNullOrEmpty(deviceId) && !IsDeviceActive(deviceId);
         }
     }
@@ -1010,7 +1014,7 @@ public partial class MainWindow : Window
 
     private void AddProcessInput_Click(object sender, RoutedEventArgs e)
     {
-        var candidate = PickProcess();
+        var candidate = PickProcess(out var includeChildProcesses);
         if (candidate is null)
         {
             return;
@@ -1021,6 +1025,7 @@ public partial class MainWindow : Window
             Kind = InputSourceKind.Process,
             ProcessId = candidate.ProcessId,
             ProcessName = candidate.ProcessName,
+            IncludeProcessTree = includeChildProcesses,
             Name = candidate.ProcessName
         };
 
@@ -1061,13 +1066,14 @@ public partial class MainWindow : Window
             return;
         }
 
-        var candidate = PickProcess();
+        var candidate = PickProcess(out var includeChildProcesses);
         if (candidate is null)
         {
             return;
         }
 
         row.SetProcess(candidate);
+        row.Config.IncludeProcessTree = includeChildProcesses;
         SaveMixerSettings();
         RestartMixerIfRunning();
     }
@@ -1224,8 +1230,9 @@ public partial class MainWindow : Window
         RebuildAfterStructureChange();
     }
 
-    private AudioProcessCandidate? PickProcess()
+    private AudioProcessCandidate? PickProcess(out bool includeChildProcesses)
     {
+        includeChildProcesses = true;
         IReadOnlyList<AudioProcessCandidate> candidates;
         try
         {
@@ -1247,7 +1254,13 @@ public partial class MainWindow : Window
         }
 
         var window = new ProcessPickerWindow(candidates) { Owner = this };
-        return window.ShowDialog() == true ? window.SelectedCandidate : null;
+        if (window.ShowDialog() != true)
+        {
+            return null;
+        }
+
+        includeChildProcesses = window.IncludeChildProcesses;
+        return window.SelectedCandidate;
     }
 
     private void RestartMixerIfRunning()

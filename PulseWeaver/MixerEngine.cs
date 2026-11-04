@@ -516,7 +516,10 @@ internal sealed class MixerEngine : IDisposable
         {
             using var process = Process.GetCurrentProcess();
             _previousPriority ??= process.PriorityClass;
-            if (process.PriorityClass < ProcessPriorityClass.AboveNormal)
+            // ProcessPriorityClass の数値は順序どおりではないため、比較演算子は使わない
+            if (process.PriorityClass is ProcessPriorityClass.Idle
+                or ProcessPriorityClass.BelowNormal
+                or ProcessPriorityClass.Normal)
             {
                 process.PriorityClass = ProcessPriorityClass.AboveNormal;
             }
@@ -652,8 +655,7 @@ internal sealed class MixerEngine : IDisposable
         if (format.Encoding == WaveFormatEncoding.IeeeFloat && format.BitsPerSample == 32)
         {
             var peak = 0f;
-            var step = 4 * Math.Max(1, format.Channels);
-            for (var i = 0; i + 4 <= bytes; i += step)
+            for (var i = 0; i + 4 <= bytes; i += 4)
             {
                 var value = Math.Abs(BitConverter.ToSingle(buffer, i));
                 if (value > peak)
@@ -672,7 +674,8 @@ internal sealed class MixerEngine : IDisposable
                 var peak = 0f;
                 for (var i = 0; i + 2 <= bytes; i += 2)
                 {
-                    var value = Math.Abs(BitConverter.ToInt16(buffer, i)) / 32768f;
+                    // Math.Abs は最小値（-32768 など）で例外になるため、long に拡張してから取る
+                    var value = Math.Abs((long)BitConverter.ToInt16(buffer, i)) / 32768f;
                     if (value > peak)
                     {
                         peak = value;
@@ -688,7 +691,7 @@ internal sealed class MixerEngine : IDisposable
                 for (var i = 0; i + 3 <= bytes; i += 3)
                 {
                     var sample = (buffer[i] << 8) | (buffer[i + 1] << 16) | (buffer[i + 2] << 24);
-                    var value = Math.Abs(sample) / 2147483648f;
+                    var value = Math.Abs((long)sample) / 2147483648f;
                     if (value > peak)
                     {
                         peak = value;
@@ -703,7 +706,7 @@ internal sealed class MixerEngine : IDisposable
                 var peak = 0f;
                 for (var i = 0; i + 4 <= bytes; i += 4)
                 {
-                    var value = Math.Abs(BitConverter.ToInt32(buffer, i)) / 2147483648f;
+                    var value = Math.Abs((long)BitConverter.ToInt32(buffer, i)) / 2147483648f;
                     if (value > peak)
                     {
                         peak = value;

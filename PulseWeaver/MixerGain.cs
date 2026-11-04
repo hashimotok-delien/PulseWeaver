@@ -49,7 +49,7 @@ internal static class MixerGain
     }
 
     /// <summary>右クリック入力の文字列を解析する。-∞ や空文字は無音として扱う。</summary>
-    public static bool TryParseDb(string? text, out double db)
+    public static bool TryParseDb(string? text, out double db, double minimum = MinDb, double maximum = MaxDb)
     {
         db = double.NegativeInfinity;
 
@@ -69,7 +69,7 @@ internal static class MixerGain
             return false;
         }
 
-        db = Math.Clamp(RoundDb(parsed), MinDb, MaxDb);
+        db = Math.Clamp(RoundDb(parsed), minimum, maximum);
         return true;
     }
 }
