@@ -1,9 +1,9 @@
 ; PulseWeaver インストーラ（Inno Setup 6）
-; ビルド例: ISCC.exe /DVERSION=0.1.1 installer\PulseWeaver.iss
+; ビルド例: ISCC.exe /DVERSION=1.2.0 installer\PulseWeaver.iss
 ; 事前に dist\publish へ dotnet publish しておくこと。
 
 #ifndef VERSION
-  #define VERSION "0.1.1"
+  #define VERSION "1.2.0"
 #endif
 
 #define AppName "PulseWeaver"

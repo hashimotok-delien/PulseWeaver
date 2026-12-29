@@ -839,7 +839,7 @@
                             <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,10"
-                                               Text="VB-CABLE / VoiceMeeter / SYNCROOM などを自動で見つけます。「B出力として追加」を押すと仮想出力として登録され、受け側のアプリ（Discord など）からマイクとして扱えるようになります。"/>
+                                               Text="Voicemeeter を使わずに送るには、CABLE Input を B 出力に追加し、ミキサーで送りたい入力の B ボタンをオンにします。"/>
                                     <ItemsControl x:Name="VirtualDeviceList" ItemTemplate="{StaticResource VirtualDeviceTemplate}"/>
                                     <TextBlock x:Name="VirtualDeviceEmptyText" Style="{StaticResource Caption}"
                                                Text="仮想オーディオデバイスが見つかりません。VB-CABLE などをインストールすると表示されます。"/>

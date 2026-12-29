@@ -2,7 +2,7 @@ name: Release PulseWeaver
 
 #
 # 使い方:
-#   1) タグ push でリリース: git tag v0.1.0 && git push origin v0.1.0
+#   1) タグ push でリリース: git tag v1.2.0 && git push origin v1.2.0
 #   2) 手動実行（Actions > Release PulseWeaver > Run workflow）でバージョンを入力
 #
 # 出力:
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'リリースするバージョン（例: 0.2.0）'
+        description: 'リリースするバージョン（例: 1.2.0）'
         required: false
         type: string
       prerelease:
@@ -63,11 +63,11 @@ jobs:
             $version = $env:INPUT_VERSION -replace '^v', ''
           }
           else {
-            $version = '0.1.0'
+            $version = '1.2.0'
           }
 
           if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
-            throw "不正なバージョンです: $version (例: 0.1.0 または 0.2.0-rc.1)"
+            throw "不正なバージョンです: $version (例: 1.2.0 または 0.2.0-rc.1)"
           }
 
           "value=$version" >> $env:GITHUB_OUTPUT

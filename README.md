@@ -14,7 +14,13 @@ Windows向けの無料オーディオミキサー試作です。マイク・バ�
 dotnet run --project .\PulseWeaver\PulseWeaver.csproj
 ```
 
-VB-CABLE は公式配布元から別途インストールしてください。このアプリはドライバーを同梱・再配布しません。仮想出力に CABLE Input、Discord の入力デバイスに CABLE Output を選択します。
+### Voicemeeter を起動せずに Discord に送る
+
+1. VB-CABLE が導入済みなら「設定」→「検出した仮想デバイス」で **CABLE Input** を「B出力として追加」します。登録済みの場合は既存の B 番号を使います。
+2. ミキサーで、送りたいマイクやアプリ入力の該当する B ボタンをオンにします。
+3. Discord の入力に **CABLE Output**、出力にヘッドホンを選びます。通話相手の音声を同じ B に戻さないでください。
+
+VB-CABLE が未導入の場合は公式配布元から別途インストールしてください。PulseWeaver はドライバーを同梱しません。Voicemeeter の端子を使う場合は本体側でルーティングを設定してください。
 
 ## 現在の範囲
 
@@ -127,12 +133,12 @@ PulseWeaver は同時に 1 つだけ起動します。バックグラウンド�
 
 ## 配布物のビルド
 
-GitHub Actions の `.github/workflows/release.yml` が、タグ push（例: `v0.1.0`）でインストーラと ZIP を作成してリリースします。ローカルで作る場合:
+GitHub Actions の `.github/workflows/release.yml` が、タグ push（例: `v1.2.0`）でインストーラと ZIP を作成してリリースします。ローカルで作る場合:
 
 ```powershell
 dotnet publish .\PulseWeaver\PulseWeaver.csproj -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=0.1.0 -o dist\publish
-iscc /DVERSION=0.1.0 .\installer\PulseWeaver.iss
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=1.2.0 -o dist\publish
+iscc /DVERSION=1.2.0 .\installer\PulseWeaver.iss
 ```
 
 インストーラは [Inno Setup 6](https://jrsoftware.org/isdl.php) でビルドします（商用配布にはライセンス購入が必要です）。

@@ -1184,15 +1184,25 @@ public partial class MainWindow : Window
             return;
         }
 
+        var existing = _outputRows.FirstOrDefault(row =>
+            row.IsVirtual && row.SelectedDevice?.Id == device.Playback.Id);
+        if (existing is not null)
+        {
+            StatusText.Text = $"登録済みです。送る入力の {existing.DefaultName} をオンにしてください。{device.SuggestText}";
+            return;
+        }
+
         _settings.Outputs.Add(new MixerOutputConfig
         {
             Role = OutputRole.Virtual,
+            DeviceName = device.PlaybackName,
             DeviceId = device.Playback.Id,
             Name = device.PlaybackName
         });
 
         RebuildAfterStructureChange();
-        StatusText.Text = $"「{device.PlaybackName}」を仮想出力として追加しました。{device.SuggestText}";
+        var label = $"B{_settings.Outputs.Count(output => output.Role == OutputRole.Virtual)}";
+        StatusText.Text = $"「{device.PlaybackName}」を追加しました。送る入力の {label} をオンにしてください。{device.SuggestText}";
     }
 
     private void MoveOutputUp_Click(object sender, RoutedEventArgs e) => MoveOutput(sender, -1);

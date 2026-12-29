@@ -7,8 +7,16 @@ internal sealed record VirtualAudioDevice(
 {
     public string RecordingName => Recording?.Name ?? "（対応する録音デバイスが見つかりません）";
 
-    public string SuggestText => Recording is null
-        ? "この出力を選ぶと、受け側のアプリは同じ名前の録音デバイスを選んでください。"
+    public bool IsDirectCable => Recording is not null &&
+        PlaybackName.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase) &&
+        Recording.Name.StartsWith("CABLE Output", StringComparison.OrdinalIgnoreCase);
+
+    public string SuggestText => IsDirectCable
+        ? $"Voicemeeter の起動不要。Discord の入力に「{RecordingName}」を選びます。"
+        : PlaybackName.Contains("Voicemeeter", StringComparison.OrdinalIgnoreCase)
+        ? "Voicemeeter を起動し、送り先のバスを有効にしてください。"
+        : Recording is null
+        ? "対応する録音デバイスを確認できません。受け側の入力設定を確認してください。"
         : $"受け側のアプリ（Discord など）のマイクに「{Recording.Name}」を選びます。";
 }
 
@@ -50,7 +58,7 @@ internal static class VirtualDeviceDetector
             result.Add(new VirtualAudioDevice(playback.Name, playback, FindRecording(playback.Name, recordings)));
         }
 
-        return result;
+        return result.OrderByDescending(device => device.IsDirectCable).ToArray();
     }
 
     private static AudioDeviceOption? FindRecording(string playbackName, AudioDeviceOption[] recordings)
